@@ -1,4 +1,4 @@
-# xsip
+# cgrep
 A command-line tool to extract and filter CDRs from Cirpack grnti log files.
 
 ---
