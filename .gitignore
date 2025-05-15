@@ -15,3 +15,8 @@ Cargo.lock
 
 # Custom AutoUpload Script
 upload2Cirpack.sh
+
+
+# Added by cargo
+
+/target
