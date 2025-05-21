@@ -8,7 +8,10 @@ A command-line tool to extract and filter CDRs from Cirpack grnti log files.
 For the "grep"-Part in `cgrep` to work, `ripgrep` (`rg`) is required. 
 Please make sure it is installed on the system and in PATH.  
 Install instructions: [https://github.com/BurntSushi/ripgrep/](https://github.com/BurntSushi/ripgrep/blob/master/README.md#installation)  
-  
+
+If no Package for your distribution is available, you can try to use the binary in the `ripgrep-AA.B.C-x86_64-unknown-linux-musl.tar.gz` version on the git [Releases Page](https://github.com/BurntSushi/ripgrep/releases)
+
+ 
 ### Build  
   
 ##### Using system default (probably glibc)  
