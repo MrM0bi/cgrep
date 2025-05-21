@@ -16,6 +16,8 @@ Cargo.lock
 # Custom AutoUpload Script
 upload2Cirpack.sh
 
+# rg Binary
+rg
 
 # Added by cargo
 
