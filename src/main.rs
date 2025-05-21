@@ -2413,6 +2413,11 @@ fn main() {
                     std::process::exit(1);
                 }
 
+                if args.rg_pattern.as_ref().is_some_and(|x| x.len() > 0) {
+                    _ = writeln!(io::stderr(), "[Error] Cannot use general ripgrep search in follow mode; Please use filters like `-n <number>` to filter CDRs");
+                    std::process::exit(1);
+                }
+
                 let path: &PathBuf;
 
                 match files.iter().next() {
