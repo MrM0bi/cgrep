@@ -63,9 +63,9 @@ struct Args {
 
     /// RegEx pattern with which CDRs are filtered before being parsed & filtered (read extended --help description)
     /// 
-    /// This creates a preliminary faster filter before any other flags are considered and only works when used in conjunction with INPUT_FILE. 
-    /// When this argument is given, a `ripgrep` (faster version of grep) is performed using this RegEx pattern before the results are parsed, filtered, colored and output.
-    /// This allows for much greater searching speeds, since this alleviates the need to parse every single CDR.
+    ///   This creates a preliminary faster filter before any other flags are considered and only works when used in conjunction with INPUT_FILE. 
+    ///   When this argument is given, a `ripgrep` (faster version of grep) is performed using this RegEx pattern before the results are parsed, filtered, colored and output.
+    ///   This allows for much greater searching speeds, since this alleviates the need to parse every single CDR.
     #[arg(verbatim_doc_comment)]
     rg_pattern: Option<String>,
 
@@ -74,7 +74,7 @@ struct Args {
 
     /// Follow growing Files; similar to `tail -f`
     /// 
-    /// Hot-reloads deleted and recreated / moved files. Useful with grnti Symlink when monitoring, since it gets archived (moved) once every 10 minutes.
+    ///   Hot-reloads deleted and recreated / moved files. Useful with grnti Symlink when monitoring, since it gets archived (moved) once every 10 minutes.
     #[arg(short, long, verbatim_doc_comment)]
     follow: bool,
 
@@ -102,17 +102,17 @@ struct Args {
 
     /// Filter CDRs by Date (-d 26/04_30/04)
     /// 
-    /// Pass one date value or two date value, separated by an underscore `_`, . Like '-d 26/04/2025' or '-d 26/04_30/04' or '-d _30'.
-    /// A Date has to be formatted in one of the following Ways: '26', '26/4' or '26/04/2025', so DAY/MONTH/YEAR.
-    /// Not providing a value on one side filters from/to the beginning/end to/from the given date.
+    ///   Pass one date value or two date value, separated by an underscore `_`, . Like '-d 26/04/2025' or '-d 26/04_30/04' or '-d _30'.
+    ///   A Date has to be formatted in one of the following Ways: '26', '26/4' or '26/04/2025', so DAY/MONTH/YEAR.
+    ///   Not providing a value on one side filters from/to the beginning/end to/from the given date.
     #[arg(short, long, value_delimiter='_', verbatim_doc_comment)]
     date: Option<Vec<String>>,
 
     /// Filter CDRs by Time (-t 12:48_13:25)
     /// 
-    /// Pass two time values separated by an underscore `_`. Like '-t 12:48_13:25' or '-t _15:37'.
-    /// A Time has to be formatted in one of the following Ways: '13', '13:07' or '13:07:21', so HOURS:MINUTES:SECONDS.
-    /// Not providing a value on one side filters from/to the beginning/end to/from the given time.
+    ///   Pass two time values separated by an underscore `_`. Like '-t 12:48_13:25' or '-t _15:37'.
+    ///   A Time has to be formatted in one of the following Ways: '13', '13:07' or '13:07:21', so HOURS:MINUTES:SECONDS.
+    ///   Not providing a value on one side filters from/to the beginning/end to/from the given time.
     #[arg(short, long, value_delimiter='_', verbatim_doc_comment)]
     time: Option<Vec<String>>,
 
@@ -125,50 +125,83 @@ struct Args {
     anonymous: bool,
 
     /// Filter CDRs by number (From, To & additional From, To)
-    #[arg(short, long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "contains" (works with/around c60 numbers)
+    ///   Example: -n "471064"    matches "0471064500", "390471064400" and even "39c600526380471064500"
+    #[arg(short, long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     number: Option<Vec<String>>,
 
     /// Filter CDRs by From-number
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "contains" (works with/around c60 numbers)
+    ///   Example: --from "471064"    matches "0471064500", "390471064400" and even "39c600526380471064500"
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     from: Option<Vec<String>>,
 
     /// Filter CDRs by To-number
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "contains" (works with/around c60 numbers)
+    ///   Example: --to "471064"    matches "0471064500", "390471064400" and even "39c600526380471064500"
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     to: Option<Vec<String>>,
 
     /// Filter CDRs by Additional From-number
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "contains" (works with/around c60 numbers)
+    ///   Example: --addfrom "471064"    matches "0471064500", "390471064400" and even "39c600526380471064500"
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     addfrom: Option<Vec<String>>,
 
     /// Filter CDRs by Additional To-number
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "contains" (works with/around c60 numbers)
+    ///   Example: --addto "471064"    matches "0471064500", "390471064400" and even "39c600526380471064500"
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     addto: Option<Vec<String>>,
 
 
     /// Filter CDRs by Release location
-    #[arg(short='L', long="location", num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "exact match" i.e. '==' 
+    ///   Example: -L "CD,L"    matched CDRs release by the CalledParty or by the Local System
+    #[arg(short='L', long="location", num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     release_location: Option<Vec<String>>,
 
-    /// Filter CDRs by Release cause
-    #[arg(short='C', long="cause", num_args=1.., value_delimiter=',')]
+    /// Filter CDRs by Release cause 
+    /// 
+    ///   Filters using "starts_with" 
+    ///   Example: -C "5,4,30"    matches all 5xx, 4xx and 30x Codes
+    #[arg(short='C', long="cause", num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     release_cause: Option<Vec<String>>,
 
 
     /// Filter CDRs by incoming or outgoing Trunk
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "starts_with"
+    ///   Example: --trunk "bolzano"    matches Trunks "bolzano_diretta", "bolzano_reverse", etc. 
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     trunk: Option<Vec<String>>,
 
     /// Filter CDRs by incoming Trunk
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "starts_with"
+    ///   Example: --trunk_in "bolzano"    matches Trunks "bolzano_diretta", "bolzano_reverse", etc. 
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     trunk_in: Option<Vec<String>>,
 
     /// Filter CDRs by outgoing Trunk
-    #[arg(long, num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "starts_with"
+    ///   Example: --trunk_out "bolzano"    matches Trunks "bolzano_diretta", "bolzano_reverse", etc. 
+    #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     trunk_out: Option<Vec<String>>,
 
     
     /// Filter CDRs by Call-ID
-    #[arg(short, long = "cid", num_args=1.., value_delimiter=',')]
+    /// 
+    ///   Filters using "contains"
+    ///   Example: -c "EI-00134121"    matches "16908-EI-00134121-7399a9c21"
+    #[arg(short, long = "cid", num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     call_id: Option<Vec<String>>,
 
 
@@ -178,9 +211,9 @@ struct Args {
 
     /// Filter CDRs by the amount of lost Packets in the RTP Session (X, "<X", ">=X", "X-Y", ">10%", 10%-20%) 
     /// 
-    /// The value of “lost packets” includes both the “un-received” packets and the packets that could NOT be sent (disconnected link)
-    /// The calculation of un-received packets is based on checking RTP sequences. If a sequence is wrong, it's considered as an error. 
-    /// The Percentage of lost Packets is calculated like this: pLost / (pReceived + pLost)
+    ///   The value of “lost packets” includes both the “un-received” packets and the packets that could NOT be sent (disconnected link)
+    ///   The calculation of un-received packets is based on checking RTP sequences. If a sequence is wrong, it's considered as an error. 
+    ///   The Percentage of lost Packets is calculated like this: pLost / (pReceived + pLost)
     #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     packets_lost: Option<Vec<String>>,
 
