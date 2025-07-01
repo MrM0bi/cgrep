@@ -213,7 +213,7 @@ struct Args {
     /// 
     ///   The value of “lost packets” includes both the “un-received” packets and the packets that could NOT be sent (disconnected link)
     ///   The calculation of un-received packets is based on checking RTP sequences. If a sequence is wrong, it's considered as an error. 
-    ///   The Percentage of lost Packets is calculated like this: pLost / (pReceived + pLost)
+    ///   The Percentage of lost Packets (only displayed in -R mode) is calculated like this: pLost / (pReceived + pLost)
     #[arg(long, num_args=1.., value_delimiter=',', verbatim_doc_comment)]
     packets_lost: Option<Vec<String>>,
 
@@ -247,7 +247,11 @@ struct Args {
     packages: Option<Vec<String>>,
 
 
-    /// Prints the CDRs Info line and Basic SIP Headers only 
+    /// Prints the CDR in a prettier and reduced manner
+    /// 
+    /// Only prints the more important packages/values and displays them in a more readable way (One package per Line)
+    /// Additional Calling/Called Numbers are omitted if the values are the same. A few important values are converted for better 
+    /// readability. For "packets_lost" a percentage is calculated and displayed (see packets_lost for calculation explanation).
     #[arg(short = 'R', long = "reduced")]
     print_reduced: bool,
 
@@ -678,7 +682,7 @@ impl BasicPackage {
         format!("{}{}", 
             color_number(&self.calling_number, 255, 152, 0, false), 
             (
-                if &self.calling_number_additional != "X" {
+                if &self.calling_number_additional != "X" && &self.calling_number != &self.calling_number_additional {
                     format!(" {}{}{}", "(".truecolor(184, 184, 184), color_number(&self.calling_number_additional, 224, 135, 0, true), ")".truecolor(184, 184, 184))
                 }else{
                     "".to_string()
