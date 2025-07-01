@@ -4,7 +4,7 @@ A command-line tool to extract and filter CDRs from Cirpack grnti log files.
 ---  
   
 ### Dependencies  
-  
+
 For the "grep"-Part in `cgrep` to work, `ripgrep` (`rg`) is required. 
 Please make sure it is installed on the system and in PATH.  
 Install instructions: [https://github.com/BurntSushi/ripgrep/](https://github.com/BurntSushi/ripgrep/blob/master/README.md#installation)  
@@ -77,3 +77,6 @@ cargo build --release
 
 ### Deploy  
 To deploy the program, simply upload the binary to a directory listed in PATH.
+
+> <u>Note</u>: For the colors to display as expected you need to be using a Terminal that has TrueColor-Support. <br>
+> You can check if your terminal supports true color by checking the value of the environment variable $COLORTERM on your terminal. A value of truecolor or 24bit indicates that it should work.
