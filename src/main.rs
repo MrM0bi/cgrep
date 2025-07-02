@@ -21,6 +21,7 @@ use std::{path::Path, sync::Arc};
 use colored::*;
 use which::which;
 use std::str::Split;
+use regex::Regex;
 use ctrlc;
 
 
@@ -245,6 +246,15 @@ struct Args {
     /// Filter CDRs by Packages it contains (Z, O, V, etc.)
     #[arg(long = "haspkg", num_args=1.., value_delimiter=',')]
     packages: Option<Vec<String>>,
+
+
+    /// Filter (Raw) CDRs by String (case-insensitive)
+    #[arg(short, long = "string-search", num_args=1.., value_delimiter=',')]
+    string: Option<Vec<String>>,
+
+    /// Filter (Raw) CDRs by RegEx (case-sensitive)
+    #[arg(short, long = "regex-search")]
+    regex: Option<String>,
 
 
     /// Prints the CDR in a prettier and reduced manner
@@ -1164,7 +1174,7 @@ fn color_print_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String, printcsv
 
 
 
-fn filter_cdr(args: &Args, cdr_obj: &mut CDR) {
+fn filter_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String) {
 
     cdr_obj.filter_out = true;
 
@@ -1183,8 +1193,7 @@ fn filter_cdr(args: &Args, cdr_obj: &mut CDR) {
 
 
 
-    // ##### Filter CDR if any of the Basic Package flags is given #####
-
+    // ##### Filter CDR if any of the Basic Package flags are given #####
     if args.incoming || args.outgoing || args.date.is_some() || args.time.is_some() || args.duration.is_some() || args.anonymous || args.number.is_some() || args.from.is_some() || args.to.is_some() || args.addfrom.is_some() || 
        args.addto.is_some() || args.release_location.is_some() || args.release_cause.is_some() || args.trunk.is_some() || args.trunk_in.is_some() || args.trunk_out.is_some() {
     
@@ -1663,8 +1672,7 @@ fn filter_cdr(args: &Args, cdr_obj: &mut CDR) {
 
 
 
-    // ##### Filter CDR if any of the Call-ID flags is given #####
-
+    // ##### Filter CDR if any of the Call-ID flags are given #####
     if args.call_id.is_some() {
     
         // Collects all Basic Packages in the CDR
@@ -1698,7 +1706,7 @@ fn filter_cdr(args: &Args, cdr_obj: &mut CDR) {
 
 
 
-    // ##### Filter CDR if any of the Basic Package flags is given #####
+    // ##### Filter CDR if any of the RTP Package flags are given #####
     if args.rtp_duration.is_some() || args.packets_lost.is_some() || args.avg_jitter.is_some() || args.avg_delay.is_some() || 
        args.bytes_received.is_some() || args.bytes_sent.is_some() || args.packets_received.is_some() || args.packets_sent.is_some() {
 
@@ -1889,6 +1897,47 @@ fn filter_cdr(args: &Args, cdr_obj: &mut CDR) {
     }
 
 
+
+    // ##### Filter CDR if any of the general search flags are given #####
+    if args.string.is_some() || args.regex.is_some() {
+
+
+        // ### STRING ### 
+        if args.string.is_some() {
+            if args.string.as_ref().unwrap().into_iter().any(|arg| !arg.trim().is_empty() && cdr_buffer.to_lowercase().contains(&arg.to_lowercase()) ) {
+                filter_results.insert("string".to_string(), true);
+            }else {
+                filter_results.insert("string".to_string(), false);
+            }
+        }
+
+
+
+        // ### REGEX ### 
+        if args.regex.is_some() {
+
+            if !args.regex.as_ref().unwrap().trim().is_empty() {
+                
+                match Regex::new(args.regex.as_ref().unwrap()) {
+                    Ok(rex) => {
+                        if rex.is_match(&cdr_buffer) {
+                            filter_results.insert("regex".to_string(), true);
+                        }else{
+                            filter_results.insert("regex".to_string(), false);
+                        }
+                    },
+                    Err(_e) => {
+                        println!("[Error] Unable to parse Regular Expression");
+                        std::process::exit(1);
+                    }
+                }
+
+            }else {
+                filter_results.insert("regex".to_string(), false);
+            }
+        }
+
+    }
 
 
 
@@ -2227,7 +2276,7 @@ fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printc
             _ = writeln!(io::stderr(), "[Error] {}", err);
         }
         
-        filter_cdr(args, &mut cdr_obj);
+        filter_cdr(args, &mut cdr_obj, &line);
         
         color_print_cdr(args, &mut cdr_obj, &line, &mut printcsvheader);
         
