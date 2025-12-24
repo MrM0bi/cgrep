@@ -19,6 +19,9 @@ upload2Cirpack.sh
 # rg Binary
 rg
 
+# Gemini Context MD
+GEMINI.md
+
 # Added by cargo
 
 /target

@@ -1,6 +1,8 @@
 use chrono::{Datelike, NaiveDate, NaiveTime, Utc};
 use clap::builder::styling::{self, AnsiColor};
 use clap::Parser;
+use clap::CommandFactory;
+use clap::FromArgMatches;
 use indexmap::IndexMap;
 use notify::event::{DataChange, ModifyKind};
 extern crate atty;
@@ -84,7 +86,7 @@ struct Args {
     #[arg(long = "OR")]
     or_filter: bool,
 
-    /// Exclude CDRs matching the Filter
+    /// Exclude CDRs matching the Filters after the --NOT Parameter
     #[arg(long = "NOT")]
     not_filter: bool,
 
@@ -995,8 +997,8 @@ fn numberonly(string: &String) -> String{
 
 fn numbermachtes(cdr_number: &String, compare_number: &str) -> bool {
 
-    let mut cdr: String = cdr_number.to_string();
-    let mut comp: String = compare_number.to_string();
+    let mut cdr: String = cdr_number.to_string(); // Number as its found in the CDR
+    let mut comp: String = compare_number.to_string(); // Argument of given Flag
 
     // Removes host part
     if let Some(atidx) = cdr.find("@") {
@@ -1174,7 +1176,7 @@ fn color_print_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String, printcsv
 
 
 
-fn filter_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String) {
+fn filter_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String, negated_filters: &std::collections::HashSet<&str>) {
 
     cdr_obj.filter_out = true;
 
@@ -1941,20 +1943,23 @@ fn filter_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String) {
 
 
 
+    for (filter_name, filter_result) in filter_results.iter_mut() {
+        if negated_filters.contains(filter_name.as_str()) {
+            *filter_result = !*filter_result;
+        }
+    }
+
     // ### Evalutes Package treatment based on Filter joining Method ###
-    if !args.or_filter {
+    if filter_results.is_empty() {
+        cdr_obj.filter_out = false;
+    } else if !args.or_filter {
         // AND
-        if !args.not_filter && filter_results.values().into_iter().all(|x| *x) { 
-            cdr_obj.filter_out = false; 
-            
-        }else if args.not_filter && filter_results.values().into_iter().all(|x| !*x) {
+        if filter_results.values().into_iter().all(|x| *x) {
             cdr_obj.filter_out = false;
         }
-    }else{
+    } else {
         // OR
-        if !args.not_filter && filter_results.values().into_iter().any(|x| *x) {
-            cdr_obj.filter_out = false;
-        } else if args.not_filter && filter_results.values().into_iter().any(|x| !*x) {
+        if filter_results.values().into_iter().any(|x| *x) {
             cdr_obj.filter_out = false;
         }
     }
@@ -2268,7 +2273,7 @@ fn parse_cdr(cdr_buffer: &String, cdr_obj: &mut CDR) -> Result<bool, String> {
 
 
 
-fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printcsvheader: &mut bool){
+fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printcsvheader: &mut bool, negated_filters: &std::collections::HashSet<&str>){
 
     if line.len() > 3 {
         // Parse CDR and print error on Fail
@@ -2276,7 +2281,7 @@ fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printc
             _ = writeln!(io::stderr(), "[Error] {}", err);
         }
         
-        filter_cdr(args, &mut cdr_obj, &line);
+        filter_cdr(args, &mut cdr_obj, &line, negated_filters);
         
         color_print_cdr(args, &mut cdr_obj, &line, &mut printcsvheader);
         
@@ -2298,7 +2303,36 @@ fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printc
 
 fn main() {
 
-    let mut args = Args::parse();
+    let cmd = Args::command();
+    let matches = cmd.get_matches();
+
+    let mut negated_filters: std::collections::HashSet<&str> = std::collections::HashSet::new();
+
+    if let Some(not_indices) = matches.indices_of("not_filter") {
+        if let Some(not_index) = not_indices.into_iter().next() {
+
+            let filter_ids = [
+                "flag", "incoming", "outgoing", "date", "time", "duration", "anonymous",
+                "number", "from", "to", "addfrom", "addto", "release_location",
+                "release_cause", "trunk", "trunk_in", "trunk_out", "call_id",
+                "rtp_duration", "packets_lost", "avg_jitter", "avg_delay", "bytes_received",
+                "bytes_sent", "packets_received", "packets_sent", "packages", "string",
+                "regex"
+            ];
+
+            for id in filter_ids {
+                if let Some(indices) = matches.indices_of(id) {
+                    if let Some(first_index) = indices.into_iter().next() {
+                        if first_index > not_index {
+                            negated_filters.insert(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut args = Args::from_arg_matches(&matches).expect("Failed to parse args");
     let mut cdr_obj: CDR = CDR::new(); 
     let mut printcsvheader = true;
 
@@ -2357,7 +2391,7 @@ fn main() {
                             .or(line.strip_suffix("\n"))
                             .unwrap_or(&line).to_string();
 
-                handle_log_line(&args, &mut cdr_obj, &line, &mut printcsvheader);
+                handle_log_line(&args, &mut cdr_obj, &line, &mut printcsvheader, &negated_filters);
 
                 line.clear();
 
@@ -2403,7 +2437,7 @@ fn main() {
                         .arg("--ignore-case") // Makes search Case-Insensitive
                         .arg("--sort=path") // Sorts Output by Filepath (gives up parallelism, but is ordered)
                         .arg(args.rg_pattern.as_ref().unwrap())
-                        .args(files)
+                        .args(files.into_iter())
                         .output();
 
                     
@@ -2422,7 +2456,7 @@ fn main() {
                                 // Handle every line returned from ripgrep
                                 for line in stdout.split("\n") {
 
-                                    handle_log_line(&args, &mut cdr_obj, &line.to_string(), &mut printcsvheader);
+                                    handle_log_line(&args, &mut cdr_obj, &line.to_string(), &mut printcsvheader, &negated_filters);
 
                                 }
                             }
@@ -2473,7 +2507,7 @@ fn main() {
                                         .or(line.strip_suffix("\n"))
                                         .unwrap_or(&line).to_string();
 
-                            handle_log_line(&args, &mut cdr_obj, &line, &mut printcsvheader);
+                            handle_log_line(&args, &mut cdr_obj, &line, &mut printcsvheader, &negated_filters);
 
                             line.clear();
 
@@ -2527,6 +2561,7 @@ fn main() {
                 let watcherpath: PathBuf = path.clone();
                 let mut cdr_obj_clone: CDR = cdr_obj.clone();
                 let args_clone: Args = args.clone();
+                let negated_filters_clone = negated_filters.clone();
 
                 // Define Watcher
                 let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
@@ -2584,7 +2619,7 @@ fn main() {
                                                             .or(line.strip_suffix("\n"))
                                                             .unwrap_or(&line).to_string();
 
-                                                handle_log_line(&args_clone, &mut cdr_obj_clone, &line, &mut printcsvheader);
+                                                handle_log_line(&args_clone, &mut cdr_obj_clone, &line, &mut printcsvheader, &negated_filters_clone);
 
                                                 line.clear();
                                             }
