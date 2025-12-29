@@ -3,6 +3,7 @@ use clap::builder::styling::{self, AnsiColor};
 use clap::Parser;
 use clap::CommandFactory;
 use clap::FromArgMatches;
+use std::collections::HashSet;
 use indexmap::IndexMap;
 use notify::event::{DataChange, ModifyKind};
 extern crate atty;
@@ -83,11 +84,15 @@ struct Args {
 
 
     /// Join Filters with OR; Default: AND
-    #[arg(long = "OR")]
+    #[arg(long = "OR", verbatim_doc_comment)]
     or_filter: bool,
 
     /// Exclude CDRs matching the Filters after the --NOT Parameter
-    #[arg(long = "NOT")]
+    /// 
+    ///   Inverts the logic of filters coming after it. 
+    ///   When Using the same Flag multiple times only the first use will be considered.
+    ///   Example: -n 0471139 --NOT --anon -C ok    maches numbers starting with "0471139" but ignores anonymous calls and calls with release code 16 / ok.
+    #[arg(long = "NOT", verbatim_doc_comment)]
     not_filter: bool,
 
 
@@ -1176,7 +1181,7 @@ fn color_print_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String, printcsv
 
 
 
-fn filter_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String, negated_filters: &std::collections::HashSet<&str>) {
+fn filter_cdr(args: &Args, cdr_obj: &mut CDR, cdr_buffer: &String, negated_filters: &HashSet<&str>) {
 
     cdr_obj.filter_out = true;
 
@@ -2273,7 +2278,7 @@ fn parse_cdr(cdr_buffer: &String, cdr_obj: &mut CDR) -> Result<bool, String> {
 
 
 
-fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printcsvheader: &mut bool, negated_filters: &std::collections::HashSet<&str>){
+fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printcsvheader: &mut bool, negated_filters: &HashSet<&str>){
 
     if line.len() > 3 {
         // Parse CDR and print error on Fail
@@ -2303,10 +2308,9 @@ fn handle_log_line(args: &Args, mut cdr_obj: &mut CDR, line: &String, mut printc
 
 fn main() {
 
-    let cmd = Args::command();
-    let matches = cmd.get_matches();
+    let matches = Args::command().get_matches();
 
-    let mut negated_filters: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    let mut negated_filters: HashSet<&str> = HashSet::new();
 
     if let Some(not_indices) = matches.indices_of("not_filter") {
         if let Some(not_index) = not_indices.into_iter().next() {
