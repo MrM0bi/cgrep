@@ -5,7 +5,7 @@ use clap::CommandFactory;
 use clap::FromArgMatches;
 use std::collections::HashSet;
 use indexmap::IndexMap;
-use notify::event::{DataChange, ModifyKind};
+use notify::event::{AccessKind, AccessMode};
 extern crate atty;
 use core::time;
 use std::ffi::OsStr;
@@ -269,7 +269,7 @@ struct Args {
     /// Only prints the more important packages/values and displays them in a more readable way (One package per Line)
     /// Additional Calling/Called Numbers are omitted if the values are the same. A few important values are converted for better 
     /// readability. For "packets_lost" a percentage is calculated and displayed (see packets_lost for calculation explanation).
-    #[arg(short = 'R', long = "reduced")]
+    #[arg(short = 'R', long = "reduced", verbatim_doc_comment)]
     print_reduced: bool,
 
     /// Prints the CDRs "Raw" like they were provided in the input
@@ -2577,61 +2577,98 @@ fn main() {
                             
                             match _event.kind {
                                 
-                                // If Event says that file was modified and exists read new characters
-                                EventKind::Modify(ModifyKind::Data(DataChange::Any)) => {
+                                // If Event says that file was closed after writing, and it exists, read new characters
+                                // Using Close(Write) Event, because Data(Change) leads to race conditions with the file save mechanism
+                                EventKind::Access(AccessKind::Close(AccessMode::Write)) => {
 
                                     if Path::new(&eventlistenerpath).exists() {
 
                                         let mut f = std::fs::File::open(&eventlistenerpath).expect("[Error] Couldn't read file");
                                         
                                         let lastpos = pos.load(Ordering::SeqCst);
-                                        let mut curpos = f.metadata().expect("Generic Error").len();
+                                        let curpos = f.metadata().expect("Generic Error").len();
+                                        let mut next_pos = lastpos;
+
+                                        // println!("::w:: Last: {:?} Cur: {:?}", lastpos, curpos); // DEBUG
                                         
                                         
                                         // ignore any event that didn't change the pos (file actually not modified)
                                         if !(curpos == lastpos) {
-                                            // println!("::w:: Size drinnen: {:?} -> {:?}", lastpos, f.metadata().unwrap().len()); // DEBUG
-    
+                                            
+                                            // Only proceed if file hasn't been truncated, otherwise start at the beginning
                                             if curpos < lastpos {
-                                                curpos = 0; 
-                                            }
-    
-                                            // Set cursor to lastpos
-                                            f.seek(std::io::SeekFrom::Start(lastpos)).expect("Generic Error");
-                                            
-                                            // Read from lastpos to current end of file
-                                            let mut reader: Box<dyn BufRead> = Box::new(BufReader::new(&f));
-                                            let mut line = String::new();
+                                                // println!("::w:: Size reset!"); // DEBUG
+                                                next_pos = 0; 
 
-                                            // Update lastpos
-                                            pos.store(curpos, Ordering::SeqCst);
-                                            
-                                            // Pass every line to our filtering function
-                                            while reader.read_line(&mut line)
-                                                .or_else(|e| {
-                                                    if e.kind() == ErrorKind::InvalidData {
-                                                        line = "".to_string();
-                                                        return Ok(1)
-                                                    }else {
-                                                        return Err(e);
+                                            }else{
+
+                                                // Set cursor to lastpos
+                                                f.seek(std::io::SeekFrom::Start(lastpos)).expect("Generic Error");
+                                                
+                                                // Read from lastpos to current end of file
+                                                let mut reader: Box<dyn BufRead> = Box::new(BufReader::new(&f));
+                                                let mut line = String::new();
+
+                                                // Pass every line to our filtering function
+                                                while reader.read_line(&mut line)
+                                                    .or_else(|e| {
+                                                        if e.kind() == ErrorKind::InvalidData {
+                                                            line = "".to_string();
+                                                            return Ok(1)
+                                                        }else {
+                                                            return Err(e);
+                                                        }
+                                                    })
+                                                    .is_ok_and(|x| x != 0) 
+                                                {   
+                                                    let line_bytes_count = line.len();
+                                                    let original_line_for_check = line.clone();
+
+                                                    let trimmed_line = line.strip_suffix("\r\n")
+                                                                .or(line.strip_suffix("\n"))
+                                                                .unwrap_or(&line).to_string();
+
+                                                    let mut is_complete = true;
+                                                    // A line is potentially incomplete if it's the last one in the buffer and doesn't have a newline.
+                                                    if !original_line_for_check.ends_with('\n') {
+                                                        if trimmed_line.len() > 6 {
+                                                            if let Ok(cdr_len) = usize::from_str_radix(&trimmed_line[3..6], 16) {
+                                                                if trimmed_line.len() < cdr_len {
+                                                                    is_complete = false;
+                                                                }
+                                                            }
+                                                        } else if !trimmed_line.is_empty() {
+                                                            is_complete = false;
+                                                        }
                                                     }
-                                                })
-                                                .is_ok_and(|x| x != 0) 
-                                            {   
 
-                                                line = line.strip_suffix("\r\n")
-                                                            .or(line.strip_suffix("\n"))
-                                                            .unwrap_or(&line).to_string();
+                                                    if is_complete {
+                                                        handle_log_line(&args_clone, &mut cdr_obj_clone, &trimmed_line, &mut printcsvheader, &negated_filters_clone);
+                                                        next_pos += line_bytes_count as u64;
+                                                    } else {
+                                                        // Incomplete line, stop processing and don't update pos past this point.
+                                                        break;
+                                                    }
 
-                                                handle_log_line(&args_clone, &mut cdr_obj_clone, &line, &mut printcsvheader, &negated_filters_clone);
+                                                    line.clear();
+                                                }
 
-                                                line.clear();
                                             }
+                                            
+                                            // println!("::w:: Store next pos: {:?} -> {:?}", lastpos, next_pos); // DEBUG
+                                            
+                                            // Update lastpos
+                                            pos.store(next_pos, Ordering::SeqCst);
+
                                         }
                                     }
 
                                 }
 
+                                // The watcher also needs to reset its position when a file is removed and recreated
+                                EventKind::Remove(_) => {
+                                    pos.store(0, Ordering::SeqCst);
+                                }
                                 _ => { }
                             }
 
