@@ -396,7 +396,7 @@ struct CodecsPackage {
     silence_suppression: String,
     echo_canceller: String,
     event: String,
-    additional: String
+    additional: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -787,7 +787,7 @@ impl RtpPackage {
 
     fn color_print(&self) -> String {
 
-        return format!("{}{} {}ms {}bS {}bR {}pS {}pR {}pL {}aJ {}aD", 
+        return format!("{}{} {}ms {}bS {}bR {}pS {}pR {}pL {}aJ {}aD {}", 
         &self.identifier,
         &self.length,
         &self.duration.to_string().truecolor(75, 174, 78), // Custom Color: #4bae4e
@@ -798,13 +798,14 @@ impl RtpPackage {
         &self.packets_lost.to_string().truecolor(200, 134, 86), // Custom Color: #c88656
         &self.avg_jitter.to_string().truecolor(200, 181, 86), // Custom Color: #c8b556
         &self.avg_delay.to_string().truecolor(200, 181, 86), // Custom Color: #c8b556
+        &self.additional.join(" ").to_string().truecolor(175, 175, 175), // Custom Color: #afafaf
         );
 
     }
 
     fn color_print_reduced(&self) -> String {
 
-        return format!("{}{} {}ms {} ↑ {} {}  ↓ {} {} {} {}pL {} {} {}aJ {}aD", 
+        return format!("{}{} {}ms {} ↑ {} {}  ↓ {} {} {} {}pL {} {} {}aJ {}aD {} {}", 
         &self.identifier,
         &self.length,
         &self.duration.to_string().truecolor(75, 174, 78), // Custom Color: #4bae4e
@@ -819,6 +820,8 @@ impl RtpPackage {
         "│".truecolor(92, 92, 92),
         &self.avg_jitter.to_string().truecolor(200, 181, 86), // Custom Color: #c8b556
         &self.avg_delay.to_string().truecolor(200, 181, 86), // Custom Color: #c8b556
+        "│".truecolor(92, 92, 92),
+        &self.additional.join(" ").to_string().truecolor(175, 175, 175), // Custom Color: #afafaf
         );
 
     }
@@ -840,21 +843,27 @@ impl CodecsPackage {
             silence_suppression: "_".to_string(),
             echo_canceller: "_".to_string(),
             event: "_".to_string(),
-            additional: "_".to_string()
+            additional: Vec::new(),
         }
     }
 
     fn color_print(&self) -> String {
 
-        return format!("{}{} {} {}pt {} {} {} {}", 
+        let additional = match self.additional.split_last() {
+            None => String::new(),
+            Some((last, [])) => last.truecolor(0, 220, 245).to_string(),
+            Some((last, rest)) => format!("{} {}", rest.join(" "), last.truecolor(0, 220, 245)),
+        };
+
+        return format!("{}{} {} {}pt {} {} {} {}",
         &self.identifier,
         &self.length,
-        &self.codec.to_string().truecolor(0, 220, 245), 
-        &self.ptime.to_string().truecolor(0, 220, 245), 
-        &self.silence_suppression, 
-        &self.echo_canceller, 
-        &self.event, 
-        &self.additional.to_string().truecolor(0, 220, 245));
+        &self.codec.to_string().truecolor(0, 220, 245),
+        &self.codec.to_string().truecolor(0, 220, 245),
+        &self.silence_suppression,
+        &self.echo_canceller,
+        &self.event,
+        additional);
 
     }
 
@@ -2131,6 +2140,7 @@ fn parse_codecs_package(length: String, string: &String) -> CodecsPackage{
     // println!(" -> CodecsPackage: '{}'", string);
 
     let mut codecs = CodecsPackage::new();
+    let mut additional: Vec<String> = vec![];
 
     codecs.length = length;
 
@@ -2164,10 +2174,11 @@ fn parse_codecs_package(length: String, string: &String) -> CodecsPackage{
             2 => {codecs.silence_suppression = part.to_string()}
             3 => {codecs.echo_canceller = part.to_string()}
             4 => {codecs.event = part.to_string()}
-            5 => {codecs.additional = part.to_string()}
-            _ => {}
+            _ => {additional.push(part.to_string())}
         }
     }
+
+    codecs.additional = additional;
 
     // println!("{:#?}", codecs);
 
