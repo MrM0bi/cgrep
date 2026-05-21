@@ -648,7 +648,7 @@ impl BasicPackage {
 
     fn color_print(&self) -> String {
 
-        return format!("{}{} {} {} {} {} {}s {}s {}s {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}", 
+        return format!("{}{} {} {} {} {} {}s {}s {}s {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}", 
         &self.identifier,
         &self.length,
         &self.account,
@@ -680,8 +680,9 @@ impl BasicPackage {
         format!("{}:{}", &self.release_location, if self.release_cause == "16" {"ok".to_string()} else {self.release_cause.to_string()}).truecolor(26, 115, 232),
         &self.operator_id,
         &self.operator_circuits,
-        &self.trunk_incoming.truecolor(175, 175, 175), // Custom Color: #afafaf
-        &self.trunk_outgoing.truecolor(175, 175, 175), // Custom Color: #afafaf
+        &self.trunk_incoming.to_string().truecolor(230, 198, 81), // Custom color #e6c651
+        "->".truecolor(175, 175, 175),
+        &self.trunk_outgoing.to_string().truecolor(255, 146, 95), // Custom color #ff925f
         &self.unit)
 
     }
@@ -720,9 +721,11 @@ impl BasicPackage {
         "│".truecolor(92, 92, 92),
         format!("{}:{}", &self.release_location, if self.release_cause == "16" {"ok".to_string()} else {self.release_cause.to_string()}).truecolor(26, 115, 232),
         "│".truecolor(92, 92, 92),
-        &self.trunk_incoming.to_string().truecolor(133, 173, 134), // Custom color #85ad86
+        // &self.trunk_incoming.to_string().truecolor(133, 173, 134), // Custom color #85ad86
+        &self.trunk_incoming.to_string().truecolor(230, 198, 81), // Custom color #e6c651
         "->".truecolor(184, 184, 184),
-        &self.trunk_outgoing.to_string().truecolor(210, 142, 137), // Custom color #d28e89
+        // &self.trunk_outgoing.to_string().truecolor(210, 142, 137), // Custom color #d28e89
+        &self.trunk_outgoing.to_string().truecolor(255, 146, 95), // Custom color #ff925f
         )
 
     }
