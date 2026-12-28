@@ -862,7 +862,7 @@ impl CodecsPackage {
         &self.identifier,
         &self.length,
         &self.codec.to_string().truecolor(0, 220, 245),
-        &self.codec.to_string().truecolor(0, 220, 245),
+        &self.ptime.to_string().truecolor(0, 220, 245),
         &self.silence_suppression,
         &self.echo_canceller,
         &self.event,
